@@ -11,7 +11,7 @@ MokoLabs Office AI는 사내 매뉴얼과 업무 문서를 자연어로 검색�
 - **검색 과정 확인** — 비교한 문서 조각, 선택된 출처와 검색 점수를 질문별로 표시
 - **근거 기반 답변** — 검색된 문단을 바탕으로 AI 답변을 생성하고 원문 출처 표시
 - **문서 관리 화면** — 텍스트 문서 등록·삭제 및 검색 자료 관리
-- **모델 선택** — Gemini 또는 OpenAI API를 통한 답변 생성 실험
+- **Gemini 기반 답변** — 검색한 문서 조각을 Gemini API에 전달해 답변 생성
 
 ## 기술 구성
 
@@ -20,8 +20,8 @@ MokoLabs Office AI는 사내 매뉴얼과 업무 문서를 자연어로 검색�
 | Frontend | HTML, CSS, JavaScript |
 | Backend | Node.js, HTTP API |
 | Document Processing | 문단 기반 청킹, 문서명·문단 번호 보존 |
-| Retrieval | 키워드 검색, Gemini Embedding, 코사인 유사도 |
-| LLM | Gemini API, OpenAI Responses API |
+| Retrieval | Gemini Embedding, 코사인 유사도 |
+| LLM | Gemini API (서버에는 OpenAI 연결 코드가 남아 있으나 화면에서는 사용하지 않음) |
 | Data | 브라우저 로컬 저장소, 임베딩의 탭 메모리 보관 |
 
 ## 처리 흐름
@@ -31,7 +31,7 @@ MokoLabs Office AI는 사내 매뉴얼과 업무 문서를 자연어로 검색�
 질문 → 임베딩 → 유사 문단 검색 → LLM 답변 생성 → 답변과 출처
 ```
 
-문서 임베딩과 의미 검색 질문은 Google API로 전달됩니다. AI 답변 생성 시 질문과 선택된 문서 조각은 선택한 모델 제공사에 전달됩니다. 임베딩은 현재 탭의 메모리에 보관되며 문서 변경이나 새로고침 후 다시 생성합니다.
+문서 임베딩과 의미 검색 질문은 Google API로 전달됩니다. AI 답변 생성 시 질문과 선택된 문서 조각은 Google에 전달됩니다. 임베딩은 현재 탭의 메모리에 보관되며 문서 변경이나 새로고침 후 다시 생성합니다.
 
 ## 프로젝트 상태
 
