@@ -14,6 +14,7 @@ const server = http.createServer(async (req, res) => {
     const relative=req.url.slice('/vendor/pdfjs/'.length);const installed=path.join(__dirname,'node_modules','pdfjs-dist',relative.endsWith('.mjs')?'build':'',relative);const bundled=path.join(__dirname,'vendor','pdfjs',relative);const file=fs.existsSync(installed)?installed:bundled;
     try{const bytes=fs.readFileSync(file);const type=file.endsWith('.mjs')?'text/javascript; charset=utf-8':file.endsWith('.wasm')?'application/wasm':'application/octet-stream';res.writeHead(200,{'Content-Type':type});return res.end(bytes)}catch{return send(404,{error:'Not found'})}
   }
+  if(await require('./access-control.cjs').handle(req,res,send,port))return;
   if(req.method==='GET' && req.url==='/api/status')return send(200,{providers:Object.fromEntries(Object.entries(providers).map(([k,v])=>[k,{configured:!!v.key,model:v.model}]))});
   if(req.method==='POST' && ['/api/extract-hwp','/api/extract-doc','/api/extract-docx'].includes(req.url)){
     const format=req.url.slice('/api/extract-'.length),formatName=format==='hwp'?'HWP':format.toUpperCase();
@@ -32,6 +33,7 @@ const server = http.createServer(async (req, res) => {
     if(!providers.gemini.key)return send(400,{error:'Gemini API 키가 설정되지 않았습니다.'});
     const {texts,kind}=data;
     if(!['document','query'].includes(kind)||!Array.isArray(texts)||texts.length<1||texts.length>20||texts.some(t=>typeof t!=='string'||!t.trim()||t.length>2000))return send(400,{error:'임베딩 요청 형식이나 크기가 올바르지 않습니다.'});
+    if(kind==='document'&&!require('./access-control.cjs').documentsAllowed(texts))return send(403,{error:'등록된 문서 조각만 임베딩할 수 있습니다.'});
     const model='gemini-embedding-001';
     const requests=texts.map(text=>({model:`models/${model}`,content:{parts:[{text}]},taskType:kind==='query'?'RETRIEVAL_QUERY':'RETRIEVAL_DOCUMENT'}));
     try{
@@ -40,7 +42,7 @@ const server = http.createServer(async (req, res) => {
       let payload;try{payload=await response.json()}catch{return send(502,{error:'Google 임베딩 응답을 읽지 못했어요. 잠시 뒤 다시 시도해 주세요.'})}
       const vectors=payload.embeddings?.map(e=>e.values);
       if(!Array.isArray(vectors)||vectors.length!==texts.length||vectors.some(v=>!Array.isArray(v)||!v.length||v.some(x=>typeof x!=='number'||!Number.isFinite(x))))return send(502,{error:'임베딩 결과 형식이 올바르지 않습니다.'});
-      return send(200,{vectors});
+      let cacheSaved=true;if(kind==='document'){try{require('./access-control.cjs').saveVectors(texts,vectors)}catch{cacheSaved=false;console.warn('임베딩 저장 실패')}}return send(200,{vectors,cacheSaved});
     }catch(e){const timeout=e?.name==='TimeoutError'||e?.name==='AbortError';console.warn('임베딩 요청 실패:',timeout?'시간 초과':'네트워크 연결 오류');return send(502,{error:timeout?'문서 검색 준비 요청이 45초를 넘겼어요. 다시 질문하면 이어서 준비합니다.':'Google 임베딩 API에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'})}
   }
   const {provider,question,sources}=data;const cfg=providers[provider];
