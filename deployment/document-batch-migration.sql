@@ -5,7 +5,7 @@ returns integer language plpgsql security invoker set search_path = pg_catalog, 
 declare item jsonb; total integer := 0;
 begin
   if p_action not in ('add','reset') or jsonb_typeof(p_documents) is distinct from 'array' or jsonb_array_length(p_documents)>200 then raise exception 'invalid batch' using errcode='22023'; end if;
-  if p_action='reset' then delete from public.office_documents; end if;
+  if p_action='reset' then delete from public.office_documents where id is not null; end if;
   for item in select value from jsonb_array_elements(p_documents) loop
     perform public.office_change_document('add',item);
     total := total + 1;
