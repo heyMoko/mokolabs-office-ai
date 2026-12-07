@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readdir,readFile} from 'node:fs/promises';
+test('public build includes only application entry and approved PDF assets',async()=>{const list=await readdir('deployment/public');assert.deepEqual(list.sort(),['index.html','vendor']);const vendor=await readdir('deployment/public/vendor');assert.deepEqual(vendor,['pdfjs']);const html=await readFile('deployment/public/index.html','utf8');assert.doesNotMatch(html,/SUPABASE_SERVICE_ROLE_KEY|GEMINI_API_KEY\s*=/)});

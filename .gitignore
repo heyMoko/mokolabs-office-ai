@@ -7,6 +7,10 @@ coverage/
 .DS_Store
 Thumbs.db
 private-documents/
-
-# 로컬 문서, 임베딩, 계정 정보
 .office-ai-data/
+deployment/public/
+.wrangler/
+.dev.vars*
+deployment/dry-run/
+deployment/dry-run-extract/
+deployment/runtime-probe.toml

@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {sendInvite} from '../worker/mail.mjs';
+const options={baseUrl:'https://project.supabase.co',serviceKey:'secret',redirectUrl:'https://office.example/auth/callback',recipient:'person@example.com',enabled:true};
+test('disabled sender makes no network request',async()=>{let calls=0;const r=await sendInvite({...options,enabled:false,send:async()=>{calls++;return new Response(null,{status:200})}});assert.equal(r.code,'invites_disabled');assert.equal(calls,0)});
+test('refuses unsafe redirect and invalid addresses',async()=>{assert.equal((await sendInvite({...options,redirectUrl:'http://attacker.test/auth/callback'})).code,'invalid_config');assert.equal((await sendInvite({...options,recipient:'not-an-email'})).code,'invalid_input')});
+test('uses Supabase Auth with server credentials without returning them',async()=>{let captured;const result=await sendInvite({...options,send:async(url,request)=>{captured={url:String(url),request};return Response.json({id:'fake-user-id'})}});assert.deepEqual(result,{ok:true});assert.equal(new URL(captured.url).pathname,'/auth/v1/invite');assert.equal(JSON.parse(captured.request.body).email,'person@example.com');assert.doesNotMatch(JSON.stringify(result),/secret/)});
+test('surfaces built-in email limitations',async()=>{const r=await sendInvite({...options,send:async()=>Response.json({code:'email_address_not_authorized'},{status:403})});assert.equal(r.code,'recipient_not_authorized');const limited=await sendInvite({...options,send:async()=>new Response(null,{status:429})});assert.equal(limited.code,'rate_limited')});
