@@ -10,7 +10,7 @@ function tokenFrom(req) {
   return /^[A-Za-z0-9_.-]{1,8192}$/.test(token)?token:'';
 }
 async function sb(env,path,options={}) {
-  const response=await fetch(`${env.SUPABASE_URL}${path}`,{...options,headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,authorization:`Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,'content-type':'application/json',...options.headers}});
+  const response=await fetch(`${env.SUPABASE_URL}${path}`,{...options,headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,...(env.SUPABASE_SERVICE_ROLE_KEY.startsWith('sb_secret_')?{}:{authorization:`Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`}),'content-type':'application/json',...options.headers}});
   let data=null;try{data=await response.json()}catch{}
   return {ok:response.ok,status:response.status,data};
 }
