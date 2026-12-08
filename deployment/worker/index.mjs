@@ -27,11 +27,19 @@ async function current(req,env) {
   const auth=await sb(env,'/auth/v1/user',{headers:{authorization:`Bearer ${token}`}});
   if(!auth.ok||!auth.data?.id)return null;
   const id=encodeURIComponent(auth.data.id);
-  const profile=await sb(env,`/rest/v1/office_profiles?id=eq.${id}&select=id,name,role,active,department_id,must_change_password,sessions_invalid_before`);
+  const profile=await sb(env,`/rest/v1/office_profiles?id=eq.${id}&select=id,name,role,active,department_id,position_id,must_change_password,sessions_invalid_before`);
   const user=profile.data?.[0];
   if(!profile.ok||!user||user.active!==true||!['admin','employee'].includes(user.role))return null;
   if(user.sessions_invalid_before){try{const payload=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));const cutoff=Math.floor(Date.parse(user.sessions_invalid_before)/1000);if(!Number.isFinite(payload.iat)||!Number.isFinite(cutoff)||payload.iat<=cutoff)return null}catch{return null}}
-  return {token,id:user.id,name:user.name,role:user.role,departmentId:user.department_id,email:auth.data.email||'',mustChangePassword:!!user.must_change_password};
+  return {token,id:user.id,name:user.name,role:user.role,departmentId:user.department_id,positionId:user.position_id,email:auth.data.email||'',mustChangePassword:!!user.must_change_password};
+}
+async function profileLabels(env,user){
+  if(!user)return {name:null,department:'',position:''};
+  const [department,position]=await Promise.all([
+    user.departmentId?sb(env,`/rest/v1/office_departments?select=name&id=eq.${encodeURIComponent(user.departmentId)}`):null,
+    user.positionId?sb(env,`/rest/v1/office_positions?select=name&id=eq.${encodeURIComponent(user.positionId)}`):null
+  ]);
+  return {name:user.name||user.email,department:department?.data?.[0]?.name||'',position:position?.data?.[0]?.name||''};
 }
 const EMBEDDING_MODEL='gemini-embedding-001', EMBEDDING_VERSION=EMBEDDING_MODEL+':retrieval-v1';
 async function hashChunk(text){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(EMBEDDING_VERSION+'\0'+text));return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('')}
@@ -45,7 +53,7 @@ async function handle(req,env) {
   const extraction=['/api/extract-hwp','/api/extract-doc','/api/extract-docx'].includes(url.pathname);
   if(req.method==='POST'&&(req.headers.get('origin')!==url.origin||!(extraction?/^application\/octet-stream(?:;|$)/i:/^application\/json(?:;|$)/i).test(req.headers.get('content-type')||'')))return json({error:'허용되지 않은 요청입니다.'},403);
   if(req.method==='GET'&&url.pathname==='/api/session'){
-    const user=await current(req,env);return json({initialized:true,role:user?.role||null,username:user?.email||null,mustChangePassword:!!user?.mustChangePassword});
+    const user=await current(req,env),labels=await profileLabels(env,user);return json({initialized:true,role:user?.role||null,username:user?.email||null,mustChangePassword:!!user?.mustChangePassword,...labels});
   }
   if(req.method==='POST'&&url.pathname==='/api/login'){
     if(!env.LOGIN_LIMITER)return json({error:'로그인 보호 설정이 필요해요.'},503);
