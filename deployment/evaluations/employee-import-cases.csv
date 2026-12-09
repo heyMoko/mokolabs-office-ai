@@ -1,0 +1,9 @@
+이름,이메일,부서,직급
+Ari Demo,ari@sample.example.test,영업팀,사원
+Bea Demo,bea@sample.example.test,인사팀,과장
+Cyan Demo,cyan@sample.example.test,재무팀,차장
+Duplicate Ari,ARI@SAMPLE.EXAMPLE.TEST,영업팀,사원
+Bad Address,not-an-email,인사팀,과장
+Missing Department,missing-dept@sample.example.test,,사원
+,missing-name@sample.example.test,영업팀,사원
+New Position,new-position@sample.example.test,영업팀,주임
