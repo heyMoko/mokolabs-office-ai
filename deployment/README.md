@@ -14,7 +14,9 @@ Cloudflare Workers와 Supabase를 이용한 Office AI 클라우드 데모를 준
 
 ### 부서·직급별 문서 열람 범위
 
-문서 권한을 직급까지 지정하려면 기존 데이터베이스에 `position-permission-migration.sql`을 한 번 적용한 뒤 Worker 코드를 배포해야 합니다. 이 마이그레이션은 직급 ACL 테이블과 원자적 문서 권한 저장 함수를 추가합니다. 새 프로젝트에서는 `schema.sql`, `document-migration.sql`, `position-permission-migration.sql` 순서로 적용합니다.
+문서 권한을 직급까지 지정하려면 기존 데이터베이스에 `position-permission-migration.sql`을 한 번 적용한 뒤 Worker 코드를 배포해야 합니다. 이 마이그레이션은 직급 ACL 테이블과 원자적 문서 권한 저장 함수를 추가합니다. 권한 변경 이력과 여러 관리자 관리를 사용하려면 `access-history-admin-migration.sql`도 적용합니다. 새 프로젝트에서는 `schema.sql`, `document-migration.sql`, `position-permission-migration.sql`, `document-batch-migration.sql`, `password-migration.sql`, `employee-deletion-migration.sql`, `access-history-admin-migration.sql` 순서로 적용합니다.
+
+`access-history-admin-migration.sql`은 열람 범위가 실제로 달라질 때 이전·새 범위, 문서, 관리자, 변경 시각을 같은 데이터베이스 트랜잭션으로 기록합니다. 관리자만 이력을 조회할 수 있습니다. 직원 계정 화면에서는 직원을 관리자로 승격하거나 관리자를 직원으로 변경할 수 있고, 마지막 관리자는 강등할 수 없습니다. 본인 계정의 역할은 화면과 API에서 변경할 수 없습니다.
 
 ## 검증 상태
 

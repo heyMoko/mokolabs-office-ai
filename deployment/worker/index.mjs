@@ -244,6 +244,19 @@ async function handle(req,env) {
     if(!changed.ok||!Array.isArray(changed.data)||changed.data.length!==1)return json({error:'계정을 변경하지 못했어요.'},503);
     return handle(new Request(new URL('/api/users',req.url),{headers:{cookie:req.headers.get('cookie')||''}}),env);
   }
+  if(req.method==='POST'&&url.pathname==='/api/users/role'){
+    if(user.role!=='admin')return json({error:'관리자만 계정 역할을 변경할 수 있습니다.'},403);
+    let data;try{const raw=await req.text();if(raw.length>4000)return json({error:'요청이 너무 커요.'},413);data=JSON.parse(raw)}catch{return json({error:'요청 형식이 올바르지 않아요.'},400)}
+    const email=typeof data.username==='string'?data.username.trim().toLowerCase():'';
+    if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!['admin','employee'].includes(data.role))return json({error:'이메일과 변경할 역할을 확인해 주세요.'},400);
+    const target=await sb(env,'/rest/v1/office_profiles?select=id,email&email=eq.'+encodeURIComponent(email));
+    if(!target.ok||!Array.isArray(target.data))return json({error:'계정을 확인하지 못했어요.'},503);
+    if(target.data.length!==1)return json({error:'계정을 찾을 수 없어요.'},404);
+    if(target.data[0].id===user.id)return json({error:'현재 로그인한 본인의 역할은 여기서 변경할 수 없어요.'},409);
+    const changed=await sb(env,'/rest/v1/rpc/office_set_user_role',{method:'POST',body:JSON.stringify({p_actor_id:user.id,p_email:email,p_role:data.role})});
+    if(!changed.ok)return json({error:changed.data?.message==='last_admin'?'마지막 관리자는 일반 직원으로 변경할 수 없어요.':changed.data?.message==='user_not_found'?'계정을 찾을 수 없어요.':'관리자 역할을 변경하지 못했어요.'},changed.data?.message==='user_not_found'?404:changed.data?.message==='last_admin'?409:503);
+    return handle(new Request(new URL('/api/users',req.url),{headers:{cookie:req.headers.get('cookie')||''}}),env);
+  }
   if(req.method==='GET'&&url.pathname==='/api/users'){
     if(user.role!=='admin')return json({error:'관리자만 계정을 관리할 수 있습니다.'},403);
     const paths=['office_profiles?select=id,email,name,role,active,department_id,position_id,must_change_password','office_departments?select=id,name','office_positions?select=id,name'];
@@ -251,6 +264,12 @@ async function handle(req,env) {
     if(records.some(r=>!r.ok||!Array.isArray(r.data)))return json({error:'직원을 불러오지 못했어요.'},503);
     const [profiles,deps,pos]=records.map(r=>r.data),departmentNames=new Map(deps.map(d=>[d.id,d.name])),positionNames=new Map(pos.map(p=>[p.id,p.name]));
     return json({users:profiles.map(p=>({username:p.email,name:p.name,role:p.role,active:p.active,department:departmentNames.get(p.department_id)||'',position:positionNames.get(p.position_id)||'',mustChangePassword:!!p.must_change_password}))});
+  }
+  if(req.method==='GET'&&url.pathname==='/api/document-access-history'){
+    if(user.role!=='admin')return json({error:'관리자만 문서 권한 변경 이력을 볼 수 있습니다.'},403);
+    const result=await sb(env,'/rest/v1/office_document_access_history?select=id,document_id,document_name,actor_name,actor_email,changed_at,previous_access,current_access&order=changed_at.desc&limit=100');
+    if(!result.ok||!Array.isArray(result.data))return json({error:'문서 권한 변경 이력을 불러오지 못했어요. 데이터베이스 마이그레이션이 적용됐는지 확인해 주세요.'},503);
+    return json({history:result.data});
   }
   if(req.method==='POST'&&['/api/documents/add','/api/documents/reset','/api/documents/access','/api/documents/delete'].includes(url.pathname)){
     if(user.role!=='admin')return json({error:'관리자만 문서를 관리할 수 있습니다.'},403);
@@ -274,7 +293,7 @@ async function handle(req,env) {
       if(action==='access'&&!validVisibility(document.visibility))return json({error:'열람 범위를 확인해 주세요.'},400);
     }
     const batch=action==='add'||action==='reset';
-    const result=await sb(env,'/rest/v1/rpc/'+(batch?'office_batch_documents':'office_change_document'),{method:'POST',body:JSON.stringify(batch?{p_action:action,p_documents:docs}:{p_action:action,p_document:document})});
+    const result=await sb(env,'/rest/v1/rpc/'+(batch?'office_batch_documents':'office_change_document'),{method:'POST',body:JSON.stringify(batch?{p_action:action,p_documents:docs}:{p_action:action,p_document:document,...(action==='access'?{p_actor_id:user.id}:{})})});
     if(!result.ok)return json({error:result.data?.code==='P0002'?'문서를 찾을 수 없어요.':result.data?.code==='22023'?'문서나 열람 대상을 확인해 주세요.':'문서를 저장하지 못했어요.'},result.data?.code==='P0002'?404:result.data?.code==='22023'?400:503);
     return handle(new Request(req.url.replace(url.pathname,'/api/documents'),{headers:{cookie:req.headers.get('cookie')||''}}),env);
   }
