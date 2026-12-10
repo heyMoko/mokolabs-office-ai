@@ -257,7 +257,7 @@ async function handle(req,env) {
     if(Number(req.headers.get('content-length')||0)>6000000)return json({error:'문서가 너무 커요.'},413);
     let body;try{const text=await req.text();if(text.length>6000000)return json({error:'문서가 너무 커요.'},413);body=JSON.parse(text)}catch{return json({error:'요청 형식이 올바르지 않아요.'},400)}
     const action=url.pathname.split('/').pop();let document,docs;
-    function validVisibility(v){return v&&['all','department','user'].includes(v.mode)&&Array.isArray(v.values)&&v.values.length<=200&&!v.values.some(x=>typeof x!=='string'||!x.trim()||x.length>(v.mode==='user'?254:40))&&new Set(v.values).size===v.values.length&&(v.mode==='all'?v.values.length===0:v.values.length>0)}
+    function validVisibility(v){if(!v||!['all','department','position','user'].includes(v.mode)||!Array.isArray(v.values)||v.values.length>200)return false;if(v.mode==='all')return v.values.length===0;if(!v.values.length)return false;if(v.mode==='position'){const keys=v.values.map(x=>x&&typeof x==='object'&&typeof x.department==='string'&&typeof x.position==='string'&&x.department.trim()&&x.position.trim()&&x.department.length<=40&&x.position.length<=40?JSON.stringify([x.department.trim(),x.position.trim()]):null);return keys.every(Boolean)&&new Set(keys).size===keys.length}return v.values.every(x=>typeof x==='string'&&x.trim()&&x.length<=(v.mode==='user'?254:40))&&new Set(v.values).size===v.values.length}
     if(action==='add'||action==='reset'){
       if(!Array.isArray(body.docs)||body.docs.length>200||(action==='add'&&!body.docs.length))return json({error:'문서 목록을 확인해 주세요.'},400);
       docs=[];for(const d of body.docs){
@@ -282,19 +282,22 @@ async function handle(req,env) {
     // Fetch relationships only on the trusted server. No raw table responses reach clients.
     const paths=['office_documents?select=id,name,sections,visibility,empty_pages,created_at&order=created_at.asc',
       'office_document_departments?select=document_id,department_id',
+      'office_document_positions?select=document_id,department_id,position_id',
       'office_document_users?select=document_id,user_id',
-      'office_departments?select=id,name','office_profiles?select=id,email'];
+      'office_departments?select=id,name','office_positions?select=id,name,department_id','office_profiles?select=id,email'];
     const records=await Promise.all(paths.map(path=>sb(env,'/rest/v1/'+path)));
     if(records.some(r=>!r.ok||!Array.isArray(r.data)))return json({error:'문서를 불러오지 못했어요.'},503);
-    const [documents,departmentAccess,userAccess,departments,profiles]=records.map(r=>r.data);
+    const [documents,departmentAccess,positionAccess,userAccess,departments,positions,profiles]=records.map(r=>r.data);
     const departmentNames=new Map(departments.map(d=>[d.id,d.name]));
+    const positionNames=new Map(positions.map(p=>[p.id,p.name]));
     const userEmails=new Map(profiles.map(p=>[p.id,p.email]));
     const visible=documents.filter(d=>user.role==='admin'||d.visibility==='all'||
       (d.visibility==='department'&&departmentAccess.some(a=>a.document_id===d.id&&a.department_id===user.departmentId))||
+      (d.visibility==='position'&&positionAccess.some(a=>a.document_id===d.id&&a.department_id===user.departmentId&&a.position_id===user.positionId))||
       (d.visibility==='user'&&userAccess.some(a=>a.document_id===d.id&&a.user_id===user.id)));
     const docs=visible.map(d=>{
       const sections=Array.isArray(d.sections)?d.sections:[];
-      const values=d.visibility==='department'?departmentAccess.filter(a=>a.document_id===d.id).map(a=>departmentNames.get(a.department_id)).filter(Boolean):d.visibility==='user'?userAccess.filter(a=>a.document_id===d.id).map(a=>userEmails.get(a.user_id)).filter(Boolean):[];
+      const values=d.visibility==='department'?departmentAccess.filter(a=>a.document_id===d.id).map(a=>departmentNames.get(a.department_id)).filter(Boolean):d.visibility==='position'?positionAccess.filter(a=>a.document_id===d.id).map(a=>({department:departmentNames.get(a.department_id),position:positionNames.get(a.position_id)})).filter(x=>x.department&&x.position):d.visibility==='user'?userAccess.filter(a=>a.document_id===d.id).map(a=>userEmails.get(a.user_id)).filter(Boolean):[];
       return {id:d.id,name:d.name,visibility:{mode:d.visibility,values},...(Array.isArray(d.empty_pages)?{emptyPages:d.empty_pages}:{}),...(sections.some(s=>Number.isInteger(s.page))?{pages:sections}:{text:sections.map(s=>s.text||'').join('\n\n')})};
     });
     const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(docs)));
