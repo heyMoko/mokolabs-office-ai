@@ -9,7 +9,8 @@ await rm(out,{recursive:true,force:true});
 await mkdir(path.join(out,'vendor'),{recursive:true});
 let html=await readFile(path.join(root,'index.html'),'utf8');
 // This build targets the cloud; keep its limits and unsupported features explicit.
-html=html.replace('데모 환경 · 문서 원본과 검색용 데이터는 현재 실행 환경에 저장됩니다. 질문과 검색된 문단은 답변 생성을 위해 Google AI로 전송됩니다.','클라우드 데모 · 문서 원본과 검색용 데이터는 클라우드에 저장됩니다. 질문과 검색된 문단은 답변 생성을 위해 Google AI로 전송됩니다.');
+html=html.replace('가상 자료용 로컬 프로토타입 · 문서와 임베딩은 이 PC의 서버에 저장됩니다.','클라우드 데모 · 문서와 임베딩은 클라우드에 저장됩니다.');
+html=html.replace('로컬 PC에서만 동작하는 권한 실험이에요.','클라우드 환경의 권한 실험이에요.');
 html=html.replace('로컬 서버','클라우드');
 html=html.replace('<script>','<script>window.OFFICE_CLOUD_INVITES=true;');
 html=html.replace('직원마다 서로 다른 임시 비밀번호를 발급해요. 직원에게 안전하게 전달해 주세요.','직원 이메일로 초대 링크를 보내고, 직원이 직접 비밀번호를 설정해요.');
