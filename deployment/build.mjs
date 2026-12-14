@@ -16,6 +16,7 @@ html=html.replace('<script>','<script>window.OFFICE_CLOUD_INVITES=true;');
 html=html.replace('직원마다 서로 다른 임시 비밀번호를 발급해요. 직원에게 안전하게 전달해 주세요.','직원 이메일로 초대 링크를 보내고, 직원이 직접 비밀번호를 설정해요.');
 html=html.replace('<button type="submit">직원 추가</button>','<button type="submit">초대 메일 보내기</button>');
 await writeFile(path.join(out,'index.html'),html,'utf8');
+await cp(path.join(root,'assets'),path.join(out,'assets'),{recursive:true});
 const pdf=path.join(root,'node_modules','pdfjs-dist'),pdfOut=path.join(out,'vendor','pdfjs');
 await mkdir(pdfOut,{recursive:true});
 for(const file of ['pdf.min.mjs','pdf.worker.min.mjs'])await copyFile(path.join(pdf,'build',file),path.join(pdfOut,file));
