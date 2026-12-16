@@ -1,0 +1,7 @@
+{
+  "companyName": "고객사 이름",
+  "productName": "사내 문서 도우미",
+  "workspaceLabel": "사내 업무 공간",
+  "workspaceNotice": "회사에서 승인된 문서만 등록하고 문서별 열람 범위를 확인해 주세요.",
+  "logoPath": "assets/customer-logo.png"
+}

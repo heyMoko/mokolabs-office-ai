@@ -1,0 +1,22 @@
+import {execFileSync,spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const remote=process.argv[2]||'template';
+const branch=process.argv[3]||'main';
+if(!/^[a-zA-Z0-9_-]+$/.test(remote)||!/^[a-zA-Z0-9_/-]+$/.test(branch))throw Error('원격 저장소 또는 브랜치 이름을 확인해 주세요.');
+const git=(...args)=>execFileSync('git',['-c',`safe.directory=${root}`,...args],{cwd:root,encoding:'utf8'}).trim();
+if(git('status','--porcelain'))throw Error('작업 중인 변경사항을 먼저 커밋하거나 보관해 주세요.');
+const target=remote+'/'+branch;
+git('rev-parse','--verify',target);
+const base=git('merge-base','HEAD',target);
+const changes=git('diff','--name-status',base,target);
+console.log('현재 버전:',git('rev-parse','--short','HEAD'));
+console.log('템플릿 버전:',git('rev-parse','--short',target));
+console.log('템플릿의 변경 파일:\n'+(changes||'없음'));
+if(!changes){console.log('가져올 변경사항이 없습니다.');process.exit(0)}
+const preview=spawnSync('git',['-c',`safe.directory=${root}`,'merge-tree','--write-tree','HEAD',target],{cwd:root,encoding:'utf8',maxBuffer:8*1024*1024});
+if(preview.error||![0,1].includes(preview.status))throw Error('병합 미리보기를 만들지 못했어요.');
+console.log('충돌 예상:',preview.status===1?'있음. 변경 파일과 충돌 내용을 검토하세요.':'현재 미리보기에서 발견되지 않음');
+if(preview.status===1)console.log(preview.stdout.slice(-4000));
+console.log('검토 후 고객사 저장소에서 병합하고 전체 테스트와 고객사 질문을 재검증하세요.');

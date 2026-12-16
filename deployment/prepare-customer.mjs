@@ -1,0 +1,24 @@
+import {readFile,writeFile,mkdir,access} from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const deployment=path.dirname(fileURLToPath(import.meta.url));
+const root=path.resolve(deployment,'..');
+const slug=process.argv[2];
+if(!slug||!/^[a-z][a-z0-9-]{2,39}$/.test(slug))throw Error('고객사 Worker 이름을 영문 소문자, 숫자, 하이픈으로 입력해 주세요. 예: acme-office-ai');
+const config=JSON.parse(await readFile(path.join(deployment,'customer.json'),'utf8'));
+if(!config||typeof config!=='object'||Array.isArray(config))throw Error('고객사 설정을 확인해 주세요.');
+for(const key of ['companyName','productName'])if(typeof config[key]!=='string'||!config[key].trim())throw Error('deployment/customer.json에 회사명과 제품명을 설정해 주세요.');
+if(typeof config.logoPath!=='string'||!/^assets\/[a-zA-Z0-9_-]+\.(png|webp)$/.test(config.logoPath))throw Error('로고는 assets 폴더의 PNG 또는 WebP 파일을 선택해 주세요.');
+const logo=path.resolve(root,config.logoPath);
+await access(logo);
+const output=path.join(deployment,'customer-output');
+await mkdir(output,{recursive:true});
+const wrangler=(await readFile(path.join(deployment,'wrangler.toml'),'utf8')).replace(/^name = ".*"/m,`name = "${slug}"`).replace('main = "worker/index.mjs"','main = "../worker/index.mjs"').replace('directory = "./public"','directory = "../public"');
+if(!wrangler.includes(`name = "${slug}"`)||!wrangler.includes('main = "../worker/index.mjs"')||!wrangler.includes('directory = "../public"'))throw Error('Worker 설정 파일의 구조가 바뀌어 자동 생성하지 못했습니다.');
+const migrations=['schema.sql','document-migration.sql','position-permission-migration.sql','document-batch-migration.sql','password-migration.sql','employee-deletion-migration.sql','access-history-admin-migration.sql'];
+const sql=(await Promise.all(migrations.map(async file=>`-- ${file}\n${await readFile(path.join(deployment,file),'utf8')}\n`))).join('\n');
+await writeFile(path.join(output,'wrangler.toml'),wrangler);
+await writeFile(path.join(output,'migrations.sql'),sql);
+await writeFile(path.join(output,'handoff.md'),`# ${config.companyName} Office AI 구축 기록\n\n- 고객사 저장소와 Worker: ${slug}\n- Supabase 프로젝트: 기록 필요\n- 적용한 템플릿 커밋: 기록 필요\n- 배포일과 담당자: 기록 필요\n\n## 비밀값 등록 확인\n\n- [ ] SUPABASE_URL\n- [ ] SUPABASE_SERVICE_ROLE_KEY\n- [ ] GEMINI_API_KEY\n- [ ] BREVO_API_KEY\n- [ ] BREVO_SENDER_EMAIL\n- [ ] 선택 사항: BREVO_SENDER_NAME, GEMINI_MODEL\n\n비밀값의 실제 내용은 이 파일에 적지 않습니다.\n`);
+console.log('고객사 준비 파일 생성 완료: deployment/customer-output/');
