@@ -20,6 +20,21 @@ export function guardMoneyAnswer(question,sources,answer) {
   const query=amounts(question);
   const allowed=new Set([...query,...sources.flatMap(s=>amounts(s.text))].map(a=>a.value));
   const output=amounts(answer);
+  // Calculate an explicitly requested discount from the user's amount.
+  if(query.length===1 && /할인/.test(question) && /제안\s*금액|할인\s*후|얼마/.test(question)){
+    const rates=[...question.matchAll(/(\d+(?:\.\d+)?)\s*%/g)];
+    if(rates.length===1){
+      const rate=Number(rates[0][1]);
+      if(rate>=0&&rate<=100){
+        const expected=Math.round(query[0].value*(100-rate)/100);
+        const rules= sources.filter(s=>/할인/.test(s.text));
+        if(!rules.length)return '할인 승인 기준을 확인하지 못했어요. 원문을 확인해 주세요.';
+        const verified=output.some(a=>a.value===expected);
+        if(!verified)return '할인 금액 표기를 검증하지 못했어요. 계산 금액과 승인 기준을 원문에서 확인해 주세요.';
+        allowed.add(expected);
+      }
+    }
+  }
   const inconsistent=output.some(a=>!allowed.has(a.value)) ||
     output.some((a,i)=>i>0 && /^\s*\(\s*$/.test(answer.slice(output[i-1].index+output[i-1].raw.length,a.index)) && output[i-1].value!==a.value);
   // Apply the explicit three-tier purchase rule only when the source has this exact structure.
