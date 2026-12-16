@@ -30,6 +30,16 @@
     return selected;
   }
 
-  root.OfficeRetrieval = {selectEvidence};
+  function citedIndexes(answer, count) {
+    const found = new Set();
+    for (const match of String(answer).matchAll(/\[자료\s*(\d+(?:\s*,\s*(?:자료\s*)?\d+)*)\]/g)) {
+      for (const n of match[1].match(/\d+/g) || []) {
+        const index = Number(n) - 1;
+        if (index >= 0 && index < count) found.add(index);
+      }
+    }
+    return [...found].sort((a,b) => a-b);
+  }
+  root.OfficeRetrieval = {selectEvidence, citedIndexes};
   if (typeof module !== 'undefined') module.exports = root.OfficeRetrieval;
 })(typeof window !== 'undefined' ? window : globalThis);

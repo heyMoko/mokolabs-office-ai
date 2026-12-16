@@ -2,7 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
-const {selectEvidence}=require('../../assets/retrieval.js');
+const {selectEvidence,citedIndexes}=require('../../assets/retrieval.js');
+
+test('only cited sources are shown with original numbering',()=>{
+  assert.deepEqual(citedIndexes('조건은 [자료 3]에 있고 예외는 [자료 1, 자료 3]입니다. [자료 9]',3),[0,2]);
+  assert.deepEqual(citedIndexes('확인할 수 없습니다.',3),[]);
+  assert.deepEqual(citedIndexes('[자료 0] [자료 2, 3]',3),[1,2]);
+});
 
 test('related evidence from another document is selected before a near-duplicate',()=>{
   const hits=[
