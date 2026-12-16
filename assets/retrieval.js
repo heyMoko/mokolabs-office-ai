@@ -10,7 +10,9 @@
       const content = `${hit.name} ${hit.part ?? hit.text ?? ''}`.toLowerCase();
       const matched = queryTerms.filter(term => content.includes(term)).length;
       const coverage = queryTerms.length ? matched / queryTerms.length : 0;
-      return {...hit, order, rankScore: hit.score + 0.035 * coverage};
+      const nameTerms = terms(hit.name.replace(/\.[^.]+$/, '').replace(/[_-]/g, ' '));
+      const named = nameTerms.some(term => term.length >= 3 && question.toLowerCase().includes(term));
+      return {...hit, order, rankScore: hit.score + 0.035 * coverage + (named ? 0.04 : 0)};
     });
     const selected = [];
     const usedDocuments = new Set();
@@ -21,6 +23,7 @@
         return scoreB - scoreA || b.score - a.score || a.order - b.order;
       });
       const next = candidates.shift();
+      if (selected.length && next.rankScore < selected[0].rankScore - 0.12) break;
       selected.push(next);
       usedDocuments.add(next.docId ?? next.name);
     }
