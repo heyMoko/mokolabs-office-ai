@@ -1,5 +1,6 @@
 import {extractOffice} from './extract.mjs';
 import {sendBrevoInvite} from './mail.mjs';
+import {guardMoneyAnswer} from './money-guard.mjs';
 // Experimental Workers API. The cloud migration is incomplete; do not deploy yet.
 // Credentials are Worker secrets and must never appear in static assets or responses.
 const JSON_HEADERS = {'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};
@@ -351,7 +352,7 @@ async function handle(req,env) {
     if(!upstream.ok){const message=upstream.status===429?'AI 사용량 또는 요청 한도를 초과했어요. Google AI Studio에서 한도를 확인해 주세요.':upstream.status===403?'AI 모델 접근 권한이 없어요. Google AI Studio의 API 키와 프로젝트 설정을 확인해 주세요.':upstream.status===404?'설정된 AI 모델을 찾을 수 없어요. 모델 설정을 확인해 주세요.':upstream.status===400?'AI 요청 설정을 확인해 주세요.':'AI 서비스 요청에 실패했어요. 잠시 뒤 다시 시도해 주세요.';return json({error:message},502)}
     let result;try{result=await upstream.json()}catch{return json({error:'AI 서비스 응답을 읽지 못했어요.'},502)}
     chunks=await check();if(!chunks||!await current(req,env))return json({error:'요청 중 문서 접근 권한이 변경됐어요.'},403);
-    if(!embedding){const answer=result.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('');return answer?json({answer}):json({error:'AI 답변을 읽지 못했어요.'},502)}
+    if(!embedding){const answer=result.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('');return answer?json({answer:guardMoneyAnswer(data.question,data.sources,answer)}):json({error:'AI 답변을 읽지 못했어요.'},502)}
     const vectors=result.embeddings?.map(e=>e.values);if(!Array.isArray(vectors)||vectors.length!==data.texts.length||vectors.some(v=>!Array.isArray(v)||!v.length||v.some(n=>typeof n!=='number'||!Number.isFinite(n))))return json({error:'임베딩 응답을 읽지 못했어요.'},502);
     let cacheSaved=true;
     if(data.kind==='document'){
